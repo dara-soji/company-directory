@@ -1,4 +1,3 @@
-
 <?php
 
 	// connection details for MySQL database
@@ -10,7 +9,6 @@
 	// database name, username and password
 
 	$cd_dbname = "companydirectory";
-	$cd_user = "companydirectoryUser";
-	$cd_password = "companydirectoryUser@2022";
+	$cd_user = "root";
+	$cd_password = "";
 
-?>
