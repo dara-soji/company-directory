@@ -1,7 +1,5 @@
 <?php
 
-// example use from browser
-// http://localhost/companydirectory/libs/php/insertDepartment.php?name=Test
 
 // remove the next two lines in production
 
@@ -34,7 +32,7 @@ try {
 
 try {
 
-    $query = $conn->prepare('INSERT INTO `department` (`name`) VALUES (?)');
+    $query = $conn->prepare('INSERT INTO `department` (`name`, `locationID`) VALUES (?, ?)');
 
 } catch (mysqli_sql_exception $e) {
 
@@ -52,7 +50,7 @@ try {
 
 // use $_POST in production
 
-$query->bind_param("s", $_REQUEST['name']);
+$query->bind_param("si", $_REQUEST['name'], $_REQUEST['locationID']);
 $query->execute();
 
 $output['status']['code'] = "200";

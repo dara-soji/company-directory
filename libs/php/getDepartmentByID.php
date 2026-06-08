@@ -34,7 +34,7 @@ try {
 
 try {
 
-    $query = $conn->prepare('SELECT `id`, `name` FROM `department` WHERE `id` = ?');
+    $query = $conn->prepare('SELECT `id`, `name`, `locationID` FROM `department` WHERE `id` = ?');
 
 } catch (mysqli_sql_exception $e) {
 

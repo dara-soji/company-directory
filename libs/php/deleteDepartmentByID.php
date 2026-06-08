@@ -35,7 +35,7 @@ try {
 
 try {
 
-	$query = $conn->prepare('DELETE FROM `department` WHERE `id` = ?');
+	$query = $conn->prepare('SELECT COUNT(`id`) AS `personnelCount` FROM `personnel` WHERE `departmentID` = ?');
 
 } catch (mysqli_sql_exception $e) {
 
@@ -52,6 +52,45 @@ try {
 }
 
 // use $_POST in production
+
+$query->bind_param("i", $_REQUEST['id']);
+$query->execute();
+
+$result = $query->get_result();
+$row = mysqli_fetch_assoc($result);
+
+if ($row['personnelCount'] > 0) {
+
+	$output['status']['code'] = "409";
+	$output['status']['name'] = "Department in use.";
+	$output['status']['description'] = "Cannot delete a department assigned to personnel.";
+	$output['status']['returnedIn'] = (microtime(true) - $executionStartTime) / 1000 . " ms";
+	$output['data'] = $row;
+
+	echo json_encode($output);
+
+	mysqli_close($conn);
+
+	exit;
+}
+
+try {
+
+	$query = $conn->prepare('DELETE FROM `department` WHERE `id` = ?');
+
+} catch (mysqli_sql_exception $e) {
+
+	$output['status']['code'] = "400";
+	$output['status']['name'] = "SQL statement failed.";
+	$output['status']['description'] = $e->getMessage();
+	$output['status']['returnedIn'] = (microtime(true) - $executionStartTime) / 1000 . " ms";
+	$output['data'] = [];
+
+	echo json_encode($output);
+
+	exit;
+
+}
 
 $query->bind_param("i", $_REQUEST['id']);
 $query->execute();
