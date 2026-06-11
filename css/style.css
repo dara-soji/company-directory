@@ -21,6 +21,10 @@ tr {
   cursor: default;
 }
 
+.table-loader-cell {
+  height: 96px;
+}
+
 .myBtn {
   width: 70px;
 }

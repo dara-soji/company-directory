@@ -33,6 +33,26 @@ function showTableMessage(tableBodyId, colspan, message) {
     );
 }
 
+function showTableLoader(tableBodyId, colspan) {
+    $("#" + tableBodyId).empty().append(
+        $("<tr>").append(
+            $("<td>", {
+                class: "align-middle text-center table-loader-cell",
+                colspan: colspan
+            }).append(
+                $("<span>", {
+                    class: "spinner-border spinner-border-sm text-primary me-2",
+                    role: "status",
+                    "aria-hidden": "true"
+                }),
+                $("<span>", {
+                    text: "Loading..."
+                })
+            )
+        )
+    );
+}
+
 function getActiveTable() {
     if ($("#departmentsBtn").hasClass("active")) {
         return "departments";
@@ -164,6 +184,8 @@ function createIconButton(buttonClass, iconClass, id, title) {
 }
 
 function loadPersonnelTable() {
+    showTableLoader("personnelTableBody", 5);
+
     $.ajax({
         url: "libs/php/getAll.php",
         type: "GET",
@@ -246,6 +268,8 @@ function renderPersonnelTable() {
 }
 
 function loadDepartmentTable() {
+    showTableLoader("departmentTableBody", 3);
+
     $.ajax({
         url: "libs/php/getAllDepartments.php",
         type: "GET",
@@ -309,6 +333,8 @@ function renderDepartmentTable() {
 }
 
 function loadLocationTable() {
+    showTableLoader("locationTableBody", 3);
+
     $.ajax({
         url: "libs/php/getAllLocations.php",
         type: "GET",
