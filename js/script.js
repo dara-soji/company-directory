@@ -5,52 +5,82 @@ var personnelFilters = {
     departmentID: "",
     locationID: ""
 };
+var modalContext = {};
 var deleteTarget = null;
 
 $(document).ready(function () {
-    loadReferenceData(function () {
-        loadPersonnelTable();
-    });
+    storeDefaultFeedbackMessages();
+    updateToolbarForActiveTab();
+    loadPersonnelTable();
 });
 
 function showModal(id) {
-    bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).show();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById(id), {
+        backdrop: false
+    }).show();
 }
 
 function hideModal(id) {
     bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).hide();
 }
 
+function getStatusDescription(result, fallback) {
+    if (result && result.status && result.status.description) {
+        return result.status.description;
+    }
+
+    return fallback;
+}
+
+function clearElement(element) {
+    while (element.firstChild) {
+        element.removeChild(element.firstChild);
+    }
+}
+
+function appendText(element, text) {
+    element.appendChild(document.createTextNode(text === null || text === undefined ? "" : String(text)));
+}
+
+function createCell(className, text) {
+    var cell = document.createElement("td");
+    cell.className = className;
+    appendText(cell, text);
+    return cell;
+}
+
 function showTableMessage(tableBodyId, colspan, message) {
-    $("#" + tableBodyId).empty().append(
-        $("<tr>").append(
-            $("<td>", {
-                class: "align-middle text-nowrap",
-                colspan: colspan,
-                text: message
-            })
-        )
-    );
+    var tableBody = document.getElementById(tableBodyId);
+    var row = document.createElement("tr");
+    var cell = createCell("align-middle text-nowrap", message);
+
+    cell.setAttribute("colspan", colspan);
+    row.appendChild(cell);
+    clearElement(tableBody);
+    tableBody.appendChild(row);
 }
 
 function showTableLoader(tableBodyId, colspan) {
-    $("#" + tableBodyId).empty().append(
-        $("<tr>").append(
-            $("<td>", {
-                class: "align-middle text-center table-loader-cell",
-                colspan: colspan
-            }).append(
-                $("<span>", {
-                    class: "spinner-border spinner-border-sm text-primary me-2",
-                    role: "status",
-                    "aria-hidden": "true"
-                }),
-                $("<span>", {
-                    text: "Loading..."
-                })
-            )
-        )
-    );
+    var tableBody = document.getElementById(tableBodyId);
+    var row = document.createElement("tr");
+    var cell = document.createElement("td");
+    var spinner = document.createElement("span");
+    var text = document.createElement("span");
+
+    cell.className = "align-middle text-center table-loader-cell";
+    cell.setAttribute("colspan", colspan);
+
+    spinner.className = "spinner-border spinner-border-sm text-primary me-2";
+    spinner.setAttribute("role", "status");
+    spinner.setAttribute("aria-hidden", "true");
+
+    appendText(text, "Loading...");
+
+    cell.appendChild(spinner);
+    cell.appendChild(text);
+    row.appendChild(cell);
+    clearElement(tableBody);
+    tableBody.appendChild(row);
 }
 
 function getActiveTable() {
@@ -65,6 +95,10 @@ function getActiveTable() {
     return "personnel";
 }
 
+function updateToolbarForActiveTab() {
+    $("#filterBtn").prop("disabled", getActiveTable() !== "personnel");
+}
+
 function getSearchTerm() {
     return ($("#searchInp").val() || "").toLowerCase();
 }
@@ -73,42 +107,171 @@ function textIncludes(value, term) {
     return String(value || "").toLowerCase().indexOf(term) !== -1;
 }
 
-function loadReferenceData(callback) {
-    var pending = 2;
+function storeDefaultFeedbackMessages() {
+    $(".invalid-feedback").each(function () {
+        $(this).data("defaultFeedback", $(this).text());
+    });
+}
 
-    function done() {
-        pending--;
+function getFieldFeedback(field) {
+    return $(field).closest(".form-floating").find(".invalid-feedback");
+}
 
-        if (pending === 0 && callback) {
-            callback();
-        }
+function resetFieldFeedback(field) {
+    var feedback = getFieldFeedback(field);
+    var defaultFeedback = feedback.data("defaultFeedback");
+
+    if (defaultFeedback) {
+        feedback.text(defaultFeedback);
     }
+}
 
+function setFieldError(fieldSelector, message) {
+    var field = $(fieldSelector);
+    var feedback = getFieldFeedback(field);
+
+    feedback.text(message);
+    field.addClass("is-invalid");
+}
+
+function validateNameField(field) {
+    var namePattern = /^[A-Za-z]+(?:[A-Za-z .'-]*[A-Za-z])?$/;
+    var value = $.trim($(field).val());
+    var isValid = namePattern.test(value);
+
+    resetFieldFeedback(field);
+    $(field).toggleClass("is-invalid", !isValid);
+
+    return isValid;
+}
+
+function validateNameFields(form) {
+    var isValid = true;
+
+    $(form).find("[data-name-field]").each(function () {
+        if (!validateNameField(this)) {
+            isValid = false;
+        }
+    });
+
+    return isValid;
+}
+
+function clearFormValidation(form) {
+    $(form).find(".is-invalid").each(function () {
+        resetFieldFeedback(this);
+        $(this).removeClass("is-invalid");
+    });
+}
+
+function fetchDepartments(successCallback, errorCallback) {
     $.ajax({
         url: "libs/php/getAllDepartments.php",
         type: "GET",
         dataType: "json",
         success: function (result) {
-            departmentData = result.status.code == 200 ? result.data : [];
+            if (result.status.code == 200) {
+                successCallback(result.data);
+                return;
+            }
+
+            if (errorCallback) {
+                errorCallback(result);
+            }
         },
         error: function () {
-            departmentData = [];
-        },
-        complete: done
+            if (errorCallback) {
+                errorCallback(null);
+            }
+        }
     });
+}
 
+function fetchLocations(successCallback, errorCallback) {
     $.ajax({
         url: "libs/php/getAllLocations.php",
         type: "GET",
         dataType: "json",
         success: function (result) {
-            locationData = result.status.code == 200 ? result.data : [];
+            if (result.status.code == 200) {
+                successCallback(result.data);
+                return;
+            }
+
+            if (errorCallback) {
+                errorCallback(result);
+            }
         },
         error: function () {
-            locationData = [];
-        },
-        complete: done
+            if (errorCallback) {
+                errorCallback(null);
+            }
+        }
     });
+}
+
+function fillDepartmentSelect(select, departments, includeAll, selectedValue) {
+    select.empty();
+
+    if (includeAll) {
+        select.append($("<option>", {
+            value: "",
+            text: "All departments"
+        }));
+    }
+
+    $.each(departments, function () {
+        select.append($("<option>", {
+            value: this.id,
+            text: this.name
+        }));
+    });
+
+    if (selectedValue !== undefined && selectedValue !== null) {
+        select.val(String(selectedValue));
+    }
+}
+
+function fillLocationSelect(select, locations, includeAll, selectedValue) {
+    select.empty();
+
+    if (includeAll) {
+        select.append($("<option>", {
+            value: "",
+            text: "All locations"
+        }));
+    }
+
+    $.each(locations, function () {
+        select.append($("<option>", {
+            value: this.id,
+            text: this.name
+        }));
+    });
+
+    if (selectedValue !== undefined && selectedValue !== null) {
+        select.val(String(selectedValue));
+    }
+}
+
+function createIconButton(buttonClass, iconClass, id, title, name) {
+    var button = document.createElement("button");
+    var icon = document.createElement("i");
+
+    button.type = "button";
+    button.className = buttonClass;
+    button.setAttribute("data-id", id);
+    button.setAttribute("title", title);
+    button.setAttribute("aria-label", title);
+
+    if (name !== undefined) {
+        button.setAttribute("data-name", name);
+    }
+
+    icon.className = iconClass;
+    button.appendChild(icon);
+
+    return button;
 }
 
 function refreshActiveTable() {
@@ -123,64 +286,6 @@ function refreshActiveTable() {
     }
 
     loadPersonnelTable();
-}
-
-function fillDepartmentSelect(select, includeAll, selectedValue) {
-    select.empty();
-
-    if (includeAll) {
-        select.append($("<option>", {
-            value: "",
-            text: "All departments"
-        }));
-    }
-
-    $.each(departmentData, function () {
-        select.append($("<option>", {
-            value: this.id,
-            text: this.name
-        }));
-    });
-
-    if (selectedValue !== undefined && selectedValue !== null) {
-        select.val(String(selectedValue));
-    }
-}
-
-function fillLocationSelect(select, includeAll, selectedValue) {
-    select.empty();
-
-    if (includeAll) {
-        select.append($("<option>", {
-            value: "",
-            text: "All locations"
-        }));
-    }
-
-    $.each(locationData, function () {
-        select.append($("<option>", {
-            value: this.id,
-            text: this.name
-        }));
-    });
-
-    if (selectedValue !== undefined && selectedValue !== null) {
-        select.val(String(selectedValue));
-    }
-}
-
-function createIconButton(buttonClass, iconClass, id, title) {
-    return $("<button>", {
-        type: "button",
-        class: buttonClass,
-        "data-id": id,
-        title: title,
-        "aria-label": title
-    }).append(
-        $("<i>", {
-            class: iconClass
-        })
-    );
 }
 
 function loadPersonnelTable() {
@@ -206,11 +311,12 @@ function loadPersonnelTable() {
 }
 
 function renderPersonnelTable() {
-    var tableBody = $("#personnelTableBody");
+    var tableBody = document.getElementById("personnelTableBody");
     var term = getSearchTerm();
     var rows = [];
+    var frag = document.createDocumentFragment();
 
-    tableBody.empty();
+    clearElement(tableBody);
 
     $.each(personnelData, function () {
         var fullName = this.lastName + ", " + this.firstName;
@@ -233,38 +339,25 @@ function renderPersonnelTable() {
     }
 
     $.each(rows, function () {
-        var row = $("<tr>");
-        var actions = $("<td>", {
-            class: "text-end text-nowrap"
-        });
+        var row = document.createElement("tr");
+        var actions = document.createElement("td");
+        var fullName = this.firstName + " " + this.lastName;
 
-        $("<td>", {
-            class: "align-middle text-nowrap",
-            text: this.lastName + ", " + this.firstName
-        }).appendTo(row);
+        actions.className = "text-end text-nowrap";
 
-        $("<td>", {
-            class: "align-middle text-nowrap d-none d-md-table-cell",
-            text: this.department
-        }).appendTo(row);
+        row.appendChild(createCell("align-middle text-nowrap", this.lastName + ", " + this.firstName));
+        row.appendChild(createCell("align-middle text-nowrap d-none d-md-table-cell", this.department));
+        row.appendChild(createCell("align-middle text-nowrap d-none d-md-table-cell", this.location));
+        row.appendChild(createCell("align-middle text-nowrap d-none d-md-table-cell", this.email));
 
-        $("<td>", {
-            class: "align-middle text-nowrap d-none d-md-table-cell",
-            text: this.location
-        }).appendTo(row);
+        actions.appendChild(createIconButton("btn btn-primary btn-sm me-1 editPersonnelBtn", "fa-solid fa-pencil fa-fw", this.id, "Edit employee"));
+        actions.appendChild(createIconButton("btn btn-primary btn-sm deletePersonnelBtn", "fa-solid fa-trash fa-fw", this.id, "Delete employee", fullName));
+        row.appendChild(actions);
 
-        $("<td>", {
-            class: "align-middle text-nowrap d-none d-md-table-cell",
-            text: this.email
-        }).appendTo(row);
-
-        actions.append(
-            createIconButton("btn btn-primary btn-sm me-1 editPersonnelBtn", "fa-solid fa-pencil fa-fw", this.id, "Edit employee"),
-            createIconButton("btn btn-primary btn-sm deletePersonnelBtn", "fa-solid fa-trash fa-fw", this.id, "Delete employee")
-        ).appendTo(row);
-
-        tableBody.append(row);
+        frag.appendChild(row);
     });
+
+    tableBody.appendChild(frag);
 }
 
 function loadDepartmentTable() {
@@ -290,11 +383,12 @@ function loadDepartmentTable() {
 }
 
 function renderDepartmentTable() {
-    var tableBody = $("#departmentTableBody");
+    var tableBody = document.getElementById("departmentTableBody");
     var term = getSearchTerm();
     var rows = [];
+    var frag = document.createDocumentFragment();
 
-    tableBody.empty();
+    clearElement(tableBody);
 
     $.each(departmentData, function () {
         if (!term || textIncludes(this.name, term) || textIncludes(this.location, term)) {
@@ -308,28 +402,22 @@ function renderDepartmentTable() {
     }
 
     $.each(rows, function () {
-        var row = $("<tr>");
-        var actions = $("<td>", {
-            class: "align-middle text-end text-nowrap"
-        });
+        var row = document.createElement("tr");
+        var actions = document.createElement("td");
 
-        $("<td>", {
-            class: "align-middle text-nowrap",
-            text: this.name
-        }).appendTo(row);
+        actions.className = "align-middle text-end text-nowrap";
 
-        $("<td>", {
-            class: "align-middle text-nowrap d-none d-md-table-cell",
-            text: this.location
-        }).appendTo(row);
+        row.appendChild(createCell("align-middle text-nowrap", this.name));
+        row.appendChild(createCell("align-middle text-nowrap d-none d-md-table-cell", this.location));
 
-        actions.append(
-            createIconButton("btn btn-primary btn-sm me-1 editDepartmentBtn", "fa-solid fa-pencil fa-fw", this.id, "Edit department"),
-            createIconButton("btn btn-primary btn-sm deleteDepartmentBtn", "fa-solid fa-trash fa-fw", this.id, "Delete department")
-        ).appendTo(row);
+        actions.appendChild(createIconButton("btn btn-primary btn-sm me-1 editDepartmentBtn", "fa-solid fa-pencil fa-fw", this.id, "Edit department"));
+        actions.appendChild(createIconButton("btn btn-primary btn-sm deleteDepartmentBtn", "fa-solid fa-trash fa-fw", this.id, "Delete department", this.name));
+        row.appendChild(actions);
 
-        tableBody.append(row);
+        frag.appendChild(row);
     });
+
+    tableBody.appendChild(frag);
 }
 
 function loadLocationTable() {
@@ -355,11 +443,12 @@ function loadLocationTable() {
 }
 
 function renderLocationTable() {
-    var tableBody = $("#locationTableBody");
+    var tableBody = document.getElementById("locationTableBody");
     var term = getSearchTerm();
     var rows = [];
+    var frag = document.createDocumentFragment();
 
-    tableBody.empty();
+    clearElement(tableBody);
 
     $.each(locationData, function () {
         if (!term || textIncludes(this.name, term)) {
@@ -373,143 +462,196 @@ function renderLocationTable() {
     }
 
     $.each(rows, function () {
-        var row = $("<tr>");
-        var actions = $("<td>", {
-            class: "align-middle text-end text-nowrap"
-        });
+        var row = document.createElement("tr");
+        var actions = document.createElement("td");
+        var departmentCount = Number(this.departmentCount) || 0;
 
-        $("<td>", {
-            class: "align-middle text-nowrap",
-            text: this.name
-        }).appendTo(row);
+        actions.className = "align-middle text-end text-nowrap";
 
-        $("<td>", {
-            class: "align-middle text-nowrap d-none d-md-table-cell",
-            text: this.departmentCount + " departments"
-        }).appendTo(row);
+        row.appendChild(createCell("align-middle text-nowrap", this.name));
+        row.appendChild(createCell("align-middle text-nowrap d-none d-md-table-cell", departmentCount + (departmentCount === 1 ? " department" : " departments")));
 
-        actions.append(
-            createIconButton("btn btn-primary btn-sm me-1 editLocationBtn", "fa-solid fa-pencil fa-fw", this.id, "Edit location"),
-            createIconButton("btn btn-primary btn-sm deleteLocationBtn", "fa-solid fa-trash fa-fw", this.id, "Delete location")
-        ).appendTo(row);
+        actions.appendChild(createIconButton("btn btn-primary btn-sm me-1 editLocationBtn", "fa-solid fa-pencil fa-fw", this.id, "Edit location"));
+        actions.appendChild(createIconButton("btn btn-primary btn-sm deleteLocationBtn", "fa-solid fa-trash fa-fw", this.id, "Delete location", this.name));
+        row.appendChild(actions);
 
-        tableBody.append(row);
+        frag.appendChild(row);
     });
+
+    tableBody.appendChild(frag);
 }
 
-function openAddPersonnelModal() {
+function preparePersonnelModal() {
+    var context = modalContext.personnel || {
+        mode: "add"
+    };
+
+    clearFormValidation("#editPersonnelForm");
     $("#editPersonnelForm")[0].reset();
     $("#editPersonnelEmployeeID").val("");
-    $("#personnelModalTitle").text("Add employee");
-    fillDepartmentSelect($("#editPersonnelDepartment"), false);
-    showModal("editPersonnelModal");
-}
+    $("#editPersonnelDepartment").empty();
+    $("#personnelModalTitle").text(context.mode === "edit" ? "Edit employee" : "Add employee");
 
-function openEditPersonnelModal(id) {
-    fillDepartmentSelect($("#editPersonnelDepartment"), false);
+    if (context.mode !== "edit") {
+        fetchDepartments(function (departments) {
+            fillDepartmentSelect($("#editPersonnelDepartment"), departments, false);
+        }, function () {
+            setFieldError("#editPersonnelDepartment", "Error retrieving departments");
+        });
+        return;
+    }
 
     $.ajax({
         url: "libs/php/getPersonnelByID.php",
         type: "POST",
         dataType: "json",
         data: {
-            id: id
+            id: context.id
         },
         success: function (result) {
             if (result.status.code != 200 || result.data.personnel.length === 0) {
-                alert("Error retrieving employee");
+                setFieldError("#editPersonnelFirstName", "Error retrieving employee");
                 return;
             }
 
             var employee = result.data.personnel[0];
 
-            $("#personnelModalTitle").text("Edit employee");
+            fillDepartmentSelect($("#editPersonnelDepartment"), result.data.department, false, employee.departmentID);
             $("#editPersonnelEmployeeID").val(employee.id);
             $("#editPersonnelFirstName").val(employee.firstName);
             $("#editPersonnelLastName").val(employee.lastName);
             $("#editPersonnelJobTitle").val(employee.jobTitle);
             $("#editPersonnelEmailAddress").val(employee.email);
-            $("#editPersonnelDepartment").val(employee.departmentID);
-
-            showModal("editPersonnelModal");
         },
         error: function () {
-            alert("Error retrieving employee");
+            setFieldError("#editPersonnelFirstName", "Error retrieving employee");
         }
     });
 }
 
-function openAddDepartmentModal() {
+function prepareDepartmentModal() {
+    var context = modalContext.department || {
+        mode: "add"
+    };
+
+    clearFormValidation("#departmentForm");
     $("#departmentForm")[0].reset();
     $("#departmentID").val("");
-    $("#departmentModalTitle").text("Add department");
-    fillLocationSelect($("#departmentLocation"), false);
-    showModal("departmentModal");
-}
+    $("#departmentLocation").empty();
+    $("#departmentModalTitle").text(context.mode === "edit" ? "Edit department" : "Add department");
 
-function openEditDepartmentModal(id) {
-    fillLocationSelect($("#departmentLocation"), false);
+    if (context.mode !== "edit") {
+        fetchLocations(function (locations) {
+            fillLocationSelect($("#departmentLocation"), locations, false);
+        }, function () {
+            setFieldError("#departmentLocation", "Error retrieving locations");
+        });
+        return;
+    }
+
+    var locationList = null;
+    var department = null;
+
+    function maybePopulateDepartment() {
+        if (locationList === null || department === null) {
+            return;
+        }
+
+        fillLocationSelect($("#departmentLocation"), locationList, false, department.locationID);
+        $("#departmentID").val(department.id);
+        $("#departmentName").val(department.name);
+    }
+
+    fetchLocations(function (locations) {
+        locationList = locations;
+        maybePopulateDepartment();
+    }, function () {
+        setFieldError("#departmentLocation", "Error retrieving locations");
+    });
 
     $.ajax({
         url: "libs/php/getDepartmentByID.php",
         type: "POST",
         dataType: "json",
         data: {
-            id: id
+            id: context.id
         },
         success: function (result) {
             if (result.status.code != 200 || result.data.length === 0) {
-                alert("Error retrieving department");
+                setFieldError("#departmentName", "Error retrieving department");
                 return;
             }
 
-            var department = result.data[0];
-
-            $("#departmentModalTitle").text("Edit department");
-            $("#departmentID").val(department.id);
-            $("#departmentName").val(department.name);
-            $("#departmentLocation").val(department.locationID);
-
-            showModal("departmentModal");
+            department = result.data[0];
+            maybePopulateDepartment();
         },
         error: function () {
-            alert("Error retrieving department");
+            setFieldError("#departmentName", "Error retrieving department");
         }
     });
 }
 
 function openAddLocationModal() {
+    modalContext.location = {
+        mode: "add"
+    };
+
+    clearFormValidation("#locationForm");
     $("#locationForm")[0].reset();
     $("#locationID").val("");
     $("#locationModalTitle").text("Add location");
     showModal("locationModal");
 }
 
-function openEditLocationModal(id) {
+function prepareLocationModal() {
+    var context = modalContext.location || {
+        mode: "add"
+    };
+
+    if (context.mode !== "edit") {
+        return;
+    }
+
+    clearFormValidation("#locationForm");
+    $("#locationForm")[0].reset();
+    $("#locationID").val("");
+    $("#locationModalTitle").text("Edit location");
+
     $.ajax({
         url: "libs/php/getLocationByID.php",
         type: "POST",
         dataType: "json",
         data: {
-            id: id
+            id: context.id
         },
         success: function (result) {
             if (result.status.code != 200 || result.data.length === 0) {
-                alert("Error retrieving location");
+                setFieldError("#locationName", "Error retrieving location");
                 return;
             }
 
-            var location = result.data[0];
-
-            $("#locationModalTitle").text("Edit location");
-            $("#locationID").val(location.id);
-            $("#locationName").val(location.name);
-
-            showModal("locationModal");
+            $("#locationID").val(result.data[0].id);
+            $("#locationName").val(result.data[0].name);
         },
         error: function () {
-            alert("Error retrieving location");
+            setFieldError("#locationName", "Error retrieving location");
         }
+    });
+}
+
+function prepareFilterModal() {
+    clearFormValidation("#filterForm");
+
+    fetchDepartments(function (departments) {
+        fillDepartmentSelect($("#filterDepartment"), departments, true, personnelFilters.departmentID);
+    }, function () {
+        setFieldError("#filterDepartment", "Error retrieving departments");
+    });
+
+    fetchLocations(function (locations) {
+        fillLocationSelect($("#filterLocation"), locations, true, personnelFilters.locationID);
+    }, function () {
+        setFieldError("#filterLocation", "Error retrieving locations");
     });
 }
 
@@ -519,8 +661,78 @@ function openDeleteModal(type, id, name) {
         id: id
     };
 
+    $("#deleteConfirmTitle").text("Delete");
     $("#deleteConfirmText").text("Delete " + name + "?");
+    $("#deleteConfirmYesBtn").removeClass("d-none");
+    $("#deleteConfirmNoBtn").text("NO");
     showModal("deleteConfirmModal");
+}
+
+function showDeleteMessage(title, message) {
+    deleteTarget = null;
+    $("#deleteConfirmTitle").text(title);
+    $("#deleteConfirmText").text(message);
+    $("#deleteConfirmYesBtn").addClass("d-none");
+    $("#deleteConfirmNoBtn").text("CLOSE");
+    showModal("deleteConfirmModal");
+}
+
+function checkDepartmentBeforeDelete(id, name) {
+    $.ajax({
+        url: "libs/php/checkDepartmentUse.php",
+        type: "POST",
+        dataType: "json",
+        data: {
+            id: id
+        },
+        success: function (result) {
+            var count = result.data && result.data.length > 0 ? Number(result.data[0].personnelCount) : 0;
+
+            if (result.status.code != 200) {
+                showDeleteMessage("Error", getStatusDescription(result, "Error checking department usage"));
+                return;
+            }
+
+            if (count > 0) {
+                showDeleteMessage("Cannot delete", name + " is assigned to " + count + (count === 1 ? " employee." : " employees."));
+                return;
+            }
+
+            openDeleteModal("department", id, name);
+        },
+        error: function () {
+            showDeleteMessage("Error", "Error checking department usage");
+        }
+    });
+}
+
+function checkLocationBeforeDelete(id, name) {
+    $.ajax({
+        url: "libs/php/checkLocationUse.php",
+        type: "POST",
+        dataType: "json",
+        data: {
+            id: id
+        },
+        success: function (result) {
+            var count = result.data && result.data.length > 0 ? Number(result.data[0].departmentCount) : 0;
+
+            if (result.status.code != 200) {
+                showDeleteMessage("Error", getStatusDescription(result, "Error checking location usage"));
+                return;
+            }
+
+            if (count > 0) {
+                showDeleteMessage("Cannot delete", name + " is assigned to " + count + (count === 1 ? " department." : " departments."));
+                return;
+            }
+
+            openDeleteModal("location", id, name);
+        },
+        error: function () {
+            showDeleteMessage("Error", "Error checking location usage");
+        }
+    });
 }
 
 function runDelete() {
@@ -547,22 +759,16 @@ function runDelete() {
         },
         success: function (result) {
             if (result.status.code != 200) {
-                alert(result.status.description || "Delete failed");
+                showDeleteMessage("Delete failed", getStatusDescription(result, "Delete failed"));
                 return;
             }
 
             hideModal("deleteConfirmModal");
-
-            if (deleteTarget.type === "personnel") {
-                loadPersonnelTable();
-            } else {
-                loadReferenceData(refreshActiveTable);
-            }
-
+            refreshActiveTable();
             deleteTarget = null;
         },
         error: function () {
-            alert("Delete failed");
+            showDeleteMessage("Delete failed", "Delete failed");
         }
     });
 }
@@ -571,10 +777,10 @@ function savePersonnel() {
     var id = $("#editPersonnelEmployeeID").val();
     var endpoint = id ? "libs/php/updatePersonnelByID.php" : "libs/php/insertPersonnel.php";
     var payload = {
-        firstName: $("#editPersonnelFirstName").val(),
-        lastName: $("#editPersonnelLastName").val(),
-        jobTitle: $("#editPersonnelJobTitle").val(),
-        email: $("#editPersonnelEmailAddress").val(),
+        firstName: $.trim($("#editPersonnelFirstName").val()),
+        lastName: $.trim($("#editPersonnelLastName").val()),
+        jobTitle: $.trim($("#editPersonnelJobTitle").val()),
+        email: $.trim($("#editPersonnelEmailAddress").val()),
         departmentID: $("#editPersonnelDepartment").val()
     };
 
@@ -589,7 +795,7 @@ function savePersonnel() {
         data: payload,
         success: function (result) {
             if (result.status.code != 200) {
-                alert(result.status.description || "Save failed");
+                setFieldError("#editPersonnelEmailAddress", getStatusDescription(result, "Save failed"));
                 return;
             }
 
@@ -597,7 +803,7 @@ function savePersonnel() {
             loadPersonnelTable();
         },
         error: function () {
-            alert("Save failed");
+            setFieldError("#editPersonnelEmailAddress", "Save failed");
         }
     });
 }
@@ -606,7 +812,7 @@ function saveDepartment() {
     var id = $("#departmentID").val();
     var endpoint = id ? "libs/php/updateDepartmentByID.php" : "libs/php/insertDepartment.php";
     var payload = {
-        name: $("#departmentName").val(),
+        name: $.trim($("#departmentName").val()),
         locationID: $("#departmentLocation").val()
     };
 
@@ -621,15 +827,15 @@ function saveDepartment() {
         data: payload,
         success: function (result) {
             if (result.status.code != 200) {
-                alert(result.status.description || "Save failed");
+                setFieldError("#departmentName", getStatusDescription(result, "Save failed"));
                 return;
             }
 
             hideModal("departmentModal");
-            loadReferenceData(refreshActiveTable);
+            refreshActiveTable();
         },
         error: function () {
-            alert("Save failed");
+            setFieldError("#departmentName", "Save failed");
         }
     });
 }
@@ -638,7 +844,7 @@ function saveLocation() {
     var id = $("#locationID").val();
     var endpoint = id ? "libs/php/updateLocationByID.php" : "libs/php/insertLocation.php";
     var payload = {
-        name: $("#locationName").val()
+        name: $.trim($("#locationName").val())
     };
 
     if (id) {
@@ -652,15 +858,15 @@ function saveLocation() {
         data: payload,
         success: function (result) {
             if (result.status.code != 200) {
-                alert(result.status.description || "Save failed");
+                setFieldError("#locationName", getStatusDescription(result, "Save failed"));
                 return;
             }
 
             hideModal("locationModal");
-            loadReferenceData(refreshActiveTable);
+            refreshActiveTable();
         },
         error: function () {
-            alert("Save failed");
+            setFieldError("#locationName", "Save failed");
         }
     });
 }
@@ -680,44 +886,62 @@ $("#refreshBtn").click(function () {
 });
 
 $("#filterBtn").click(function () {
-    fillDepartmentSelect($("#filterDepartment"), true, personnelFilters.departmentID);
-    fillLocationSelect($("#filterLocation"), true, personnelFilters.locationID);
+    if (getActiveTable() !== "personnel") {
+        return;
+    }
+
     showModal("filterModal");
 });
 
 $("#addBtn").click(function () {
-    loadReferenceData(function () {
-        if (getActiveTable() === "departments") {
-            openAddDepartmentModal();
-        } else if (getActiveTable() === "locations") {
-            openAddLocationModal();
-        } else {
-            openAddPersonnelModal();
-        }
-    });
+    if (getActiveTable() === "departments") {
+        modalContext.department = {
+            mode: "add"
+        };
+        showModal("departmentModal");
+    } else if (getActiveTable() === "locations") {
+        openAddLocationModal();
+    } else {
+        modalContext.personnel = {
+            mode: "add"
+        };
+        showModal("editPersonnelModal");
+    }
 });
 
-$("#personnelBtn").click(function () {
-    loadPersonnelTable();
+
+
+$('button[data-bs-toggle="tab"]').on("shown.bs.tab", function () {
+    updateToolbarForActiveTab();
+    refreshActiveTable();
 });
 
-$("#departmentsBtn").click(function () {
-    loadReferenceData(loadDepartmentTable);
+$("#editPersonnelModal").on("show.bs.modal", function () {
+   preparePersonnelModal();
 });
 
-$("#locationsBtn").click(function () {
-    loadLocationTable();
+$('button[data-bs-toggle="tab"]').on("click", function () {
+    refreshActiveTable();
+}); 
+
+$("#departmentModal").on("show.bs.modal", function () {
+    prepareDepartmentModal();
 });
 
-$("#filterForm").on("submit", function (e) {
-    e.preventDefault();
+$("#locationModal").on("show.bs.modal", function () {
+    prepareLocationModal();
+});
 
+$("#filterModal").on("show.bs.modal", function () {
+    prepareFilterModal();
+});
+
+$("#filterDepartment, #filterLocation").on("change", function () {
     personnelFilters.departmentID = $("#filterDepartment").val();
     personnelFilters.locationID = $("#filterLocation").val();
 
-    hideModal("filterModal");
     bootstrap.Tab.getOrCreateInstance(document.getElementById("personnelBtn")).show();
-    renderPersonnelTable();
+    loadPersonnelTable();
 });
 
 $("#clearFilterBtn").click(function () {
@@ -726,67 +950,86 @@ $("#clearFilterBtn").click(function () {
 
     $("#filterDepartment").val("");
     $("#filterLocation").val("");
-    hideModal("filterModal");
-    renderPersonnelTable();
+    bootstrap.Tab.getOrCreateInstance(document.getElementById("personnelBtn")).show();
+    loadPersonnelTable();
+});
+
+$(document).on("input", "[data-name-field]", function () {
+    validateNameField(this);
+});
+
+$(document).on("input change", "input:not([data-name-field]).is-invalid, select.is-invalid", function () {
+    resetFieldFeedback(this);
+    $(this).removeClass("is-invalid");
 });
 
 $("#editPersonnelForm").on("submit", function (e) {
     e.preventDefault();
+
+    if (!validateNameFields(this)) {
+        return;
+    }
+
     savePersonnel();
 });
 
 $("#departmentForm").on("submit", function (e) {
     e.preventDefault();
+
+    if (!validateNameFields(this)) {
+        return;
+    }
+
     saveDepartment();
 });
 
 $("#locationForm").on("submit", function (e) {
     e.preventDefault();
+
+    if (!validateNameFields(this)) {
+        return;
+    }
+
     saveLocation();
 });
 
-$("#confirmDeleteBtn").click(function () {
+$("#deleteConfirmForm").on("submit", function (e) {
+    e.preventDefault();
     runDelete();
 });
 
 $(document).on("click", ".editPersonnelBtn", function () {
-    openEditPersonnelModal($(this).data("id"));
+    modalContext.personnel = {
+        mode: "edit",
+        id: $(this).data("id")
+    };
+    showModal("editPersonnelModal");
 });
 
 $(document).on("click", ".deletePersonnelBtn", function () {
-    var id = $(this).data("id");
-    var employee = personnelData.find(function (person) {
-        return String(person.id) === String(id);
-    });
-    var name = employee ? employee.firstName + " " + employee.lastName : "employee";
-
-    openDeleteModal("personnel", id, name);
+    openDeleteModal("personnel", $(this).data("id"), $(this).data("name") || "employee");
 });
 
 $(document).on("click", ".editDepartmentBtn", function () {
-    openEditDepartmentModal($(this).data("id"));
+    modalContext.department = {
+        mode: "edit",
+        id: $(this).data("id")
+    };
+    showModal("departmentModal");
 });
 
 $(document).on("click", ".deleteDepartmentBtn", function () {
-    var id = $(this).data("id");
-    var department = departmentData.find(function (item) {
-        return String(item.id) === String(id);
-    });
-    var name = department ? department.name : "department";
-
-    openDeleteModal("department", id, name);
+    checkDepartmentBeforeDelete($(this).data("id"), $(this).data("name") || "department");
 });
 
 $(document).on("click", ".editLocationBtn", function () {
-    openEditLocationModal($(this).data("id"));
+    modalContext.location = {
+        mode: "edit",
+        id: $(this).data("id")
+    };
+    showModal("locationModal");
 });
 
 $(document).on("click", ".deleteLocationBtn", function () {
-    var id = $(this).data("id");
-    var location = locationData.find(function (item) {
-        return String(item.id) === String(id);
-    });
-    var name = location ? location.name : "location";
-
-    openDeleteModal("location", id, name);
+    checkLocationBeforeDelete($(this).data("id"), $(this).data("name") || "location");
 });
