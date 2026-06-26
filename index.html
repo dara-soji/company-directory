@@ -166,13 +166,15 @@
           <input type="hidden" id="editPersonnelEmployeeID">
 
           <div class="form-floating mb-3">
-            <input type="text" class="form-control" id="editPersonnelFirstName" placeholder="First name" required>
+            <input type="text" class="form-control" id="editPersonnelFirstName" placeholder="First name" data-name-field required>
             <label for="editPersonnelFirstName">First name</label>
+            <div class="invalid-feedback">Use letters, spaces, apostrophes, periods or hyphens only.</div>
           </div>
 
           <div class="form-floating mb-3">
-            <input type="text" class="form-control" id="editPersonnelLastName" placeholder="Last name" required>
+            <input type="text" class="form-control" id="editPersonnelLastName" placeholder="Last name" data-name-field required>
             <label for="editPersonnelLastName">Last name</label>
+            <div class="invalid-feedback">Use letters, spaces, apostrophes, periods or hyphens only.</div>
           </div>
 
           <div class="form-floating mb-3">
@@ -183,12 +185,14 @@
           <div class="form-floating mb-3">
             <input type="email" class="form-control" id="editPersonnelEmailAddress" placeholder="Email address" required>
             <label for="editPersonnelEmailAddress">Email Address</label>
+            <div class="invalid-feedback">Enter a valid email address.</div>
           </div>    
 
           <div class="form-floating">
             <select class="form-select" id="editPersonnelDepartment" placeholder="Department">
             </select>
             <label for="editPersonnelDepartment">Department</label>
+            <div class="invalid-feedback">Unable to load departments.</div>
           </div>  
 
         </form>
@@ -206,7 +210,7 @@
   
 </div>
 
-<div id="departmentModal" class="modal fade" tabindex="-1" data-bs-backdrop="false" aria-hidden="true">
+<div id="departmentModal" class="modal fade" tabindex="-1" data-bs-backdrop="false" data-bs-keyboard="false" aria-hidden="true">
 
   <div class="modal-dialog modal-sm modal-dialog-centered modal-dialog-scrollable">
 
@@ -224,13 +228,15 @@
           <input type="hidden" id="departmentID">
 
           <div class="form-floating mb-3">
-            <input type="text" class="form-control" id="departmentName" placeholder="Department" required>
+            <input type="text" class="form-control" id="departmentName" placeholder="Department" data-name-field required>
             <label for="departmentName">Department</label>
+            <div class="invalid-feedback">Use letters, spaces, apostrophes, periods or hyphens only.</div>
           </div>
 
           <div class="form-floating">
             <select class="form-select" id="departmentLocation" required></select>
             <label for="departmentLocation">Location</label>
+            <div class="invalid-feedback">Unable to load locations.</div>
           </div>
 
         </form>
@@ -248,9 +254,9 @@
 
 </div>
 
-<div id="locationModal" class="modal fade" tabindex="-1" data-bs-backdrop="false" aria-hidden="true">
+<div id="locationModal" class="modal fade" tabindex="-1" data-bs-backdrop="false" data-bs-keyboard="false" aria-hidden="true">
 
-  <div class="modal-dialog modal-sm modal-dialog-centered">
+  <div class="modal-dialog modal-sm modal-dialog-centered modal-dialog-scrollable">
 
     <div class="modal-content shadow">
 
@@ -266,8 +272,9 @@
           <input type="hidden" id="locationID">
 
           <div class="form-floating">
-            <input type="text" class="form-control" id="locationName" placeholder="Location" required>
+            <input type="text" class="form-control" id="locationName" placeholder="Location" data-name-field required>
             <label for="locationName">Location</label>
+            <div class="invalid-feedback">Use letters, spaces, apostrophes, periods or hyphens only.</div>
           </div>
 
         </form>
@@ -285,9 +292,9 @@
 
 </div>
 
-<div id="filterModal" class="modal fade" tabindex="-1" data-bs-backdrop="false" aria-hidden="true">
+<div id="filterModal" class="modal fade" tabindex="-1" data-bs-backdrop="false" data-bs-keyboard="false" aria-hidden="true">
 
-  <div class="modal-dialog modal-sm modal-dialog-centered">
+  <div class="modal-dialog modal-sm modal-dialog-centered modal-dialog-scrollable">
 
     <div class="modal-content shadow">
 
@@ -303,11 +310,13 @@
           <div class="form-floating mb-3">
             <select class="form-select" id="filterDepartment"></select>
             <label for="filterDepartment">Department</label>
+            <div class="invalid-feedback">Unable to load departments.</div>
           </div>
 
           <div class="form-floating">
             <select class="form-select" id="filterLocation"></select>
             <label for="filterLocation">Location</label>
+            <div class="invalid-feedback">Unable to load locations.</div>
           </div>
 
         </form>
@@ -316,7 +325,7 @@
 
       <div class="modal-footer">
         <button type="button" id="clearFilterBtn" class="btn btn-outline-primary btn-sm myBtn">CLEAR</button>
-        <button type="submit" form="filterForm" class="btn btn-outline-primary btn-sm myBtn">APPLY</button>
+        <button type="button" class="btn btn-outline-primary btn-sm myBtn" data-bs-dismiss="modal">CLOSE</button>
       </div>
 
     </div>
@@ -325,24 +334,50 @@
 
 </div>
 
-<div id="deleteConfirmModal" class="modal fade" tabindex="-1" aria-hidden="true">
+<div id="duplicateRecordModal" class="modal fade" tabindex="-1" data-bs-backdrop="false" data-bs-keyboard="false" aria-hidden="true">
 
-  <div class="modal-dialog modal-sm modal-dialog-centered">
+  <div class="modal-dialog modal-sm modal-dialog-centered modal-dialog-scrollable">
 
     <div class="modal-content shadow">
 
       <div class="modal-header bg-primary bg-gradient text-white">
-        <h5 class="modal-title">Delete</h5>
+        <h5 class="modal-title" id="duplicateRecordTitle">Duplicate record</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
 
       <div class="modal-body">
+        <p id="duplicateRecordText" class="mb-0"></p>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-primary btn-sm myBtn" data-bs-dismiss="modal">CLOSE</button>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<div id="deleteConfirmModal" class="modal fade" tabindex="-1" data-bs-backdrop="false" data-bs-keyboard="false" aria-hidden="true">
+
+  <div class="modal-dialog modal-sm modal-dialog-centered modal-dialog-scrollable">
+
+    <div class="modal-content shadow">
+
+      <div class="modal-header bg-primary bg-gradient text-white">
+        <h5 class="modal-title" id="deleteConfirmTitle">Delete</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <div class="modal-body">
+        <form id="deleteConfirmForm"></form>
         <p id="deleteConfirmText" class="mb-0"></p>
       </div>
 
       <div class="modal-footer">
-        <button type="button" id="confirmDeleteBtn" class="btn btn-outline-danger btn-sm myBtn">DELETE</button>
-        <button type="button" class="btn btn-outline-primary btn-sm myBtn" data-bs-dismiss="modal">CANCEL</button>
+        <button type="submit" id="deleteConfirmYesBtn" form="deleteConfirmForm" class="btn btn-outline-primary btn-sm myBtn">YES</button>
+        <button type="button" id="deleteConfirmNoBtn" class="btn btn-outline-primary btn-sm myBtn" data-bs-dismiss="modal">CANCEL</button>
       </div>
 
     </div>

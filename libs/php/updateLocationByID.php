@@ -27,25 +27,65 @@ try {
     exit;
 }
 
-try {
+	$name = trim($_REQUEST['name']);
+	$id = $_REQUEST['id'];
 
-    $query = $conn->prepare('UPDATE `location` SET `name` = ? WHERE `id` = ?');
+	try {
 
-} catch (mysqli_sql_exception $e) {
+	    $query = $conn->prepare('SELECT `id` FROM `location` WHERE LOWER(`name`) = LOWER(?) AND `id` <> ? LIMIT 1');
 
-    $output['status']['code'] = "400";
-    $output['status']['name'] = "SQL statement failed.";
-    $output['status']['description'] = $e->getMessage();
-    $output['status']['returnedIn'] = (microtime(true) - $executionStartTime) / 1000 . " ms";
-    $output['data'] = [];
+	} catch (mysqli_sql_exception $e) {
 
-    echo json_encode($output);
+	    $output['status']['code'] = "400";
+	    $output['status']['name'] = "SQL statement failed.";
+	    $output['status']['description'] = $e->getMessage();
+	    $output['status']['returnedIn'] = (microtime(true) - $executionStartTime) / 1000 . " ms";
+	    $output['data'] = [];
 
-    exit;
-}
+	    echo json_encode($output);
 
-$query->bind_param("si", $_REQUEST['name'], $_REQUEST['id']);
-$query->execute();
+	    exit;
+	}
+
+	$query->bind_param("si", $name, $id);
+	$query->execute();
+
+	$result = $query->get_result();
+
+	if ($result->num_rows > 0) {
+
+	    $output['status']['code'] = "409";
+	    $output['status']['name'] = "Duplicate location.";
+	    $output['status']['description'] = "A location with that name already exists.";
+	    $output['status']['returnedIn'] = (microtime(true) - $executionStartTime) / 1000 . " ms";
+	    $output['data'] = [];
+
+	    echo json_encode($output);
+
+	    mysqli_close($conn);
+
+	    exit;
+	}
+
+	try {
+
+	    $query = $conn->prepare('UPDATE `location` SET `name` = ? WHERE `id` = ?');
+
+	} catch (mysqli_sql_exception $e) {
+
+	    $output['status']['code'] = "400";
+	    $output['status']['name'] = "SQL statement failed.";
+	    $output['status']['description'] = $e->getMessage();
+	    $output['status']['returnedIn'] = (microtime(true) - $executionStartTime) / 1000 . " ms";
+	    $output['data'] = [];
+
+	    echo json_encode($output);
+
+	    exit;
+	}
+
+	$query->bind_param("si", $name, $id);
+	$query->execute();
 
 $output['status']['code'] = "200";
 $output['status']['name'] = "ok";
