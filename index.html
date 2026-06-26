@@ -334,6 +334,31 @@
 
 </div>
 
+<div id="duplicateRecordModal" class="modal fade" tabindex="-1" data-bs-backdrop="false" data-bs-keyboard="false" aria-hidden="true">
+
+  <div class="modal-dialog modal-sm modal-dialog-centered modal-dialog-scrollable">
+
+    <div class="modal-content shadow">
+
+      <div class="modal-header bg-primary bg-gradient text-white">
+        <h5 class="modal-title" id="duplicateRecordTitle">Duplicate record</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <div class="modal-body">
+        <p id="duplicateRecordText" class="mb-0"></p>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-primary btn-sm myBtn" data-bs-dismiss="modal">CLOSE</button>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
 <div id="deleteConfirmModal" class="modal fade" tabindex="-1" data-bs-backdrop="false" data-bs-keyboard="false" aria-hidden="true">
 
   <div class="modal-dialog modal-sm modal-dialog-centered modal-dialog-scrollable">
@@ -351,7 +376,7 @@
       </div>
 
       <div class="modal-footer">
-        <button type="submit" id="deleteConfirmYesBtn" form="deleteConfirmForm" class="btn btn-outline-primary btn-sm myBtn">DELETE</button>
+        <button type="submit" id="deleteConfirmYesBtn" form="deleteConfirmForm" class="btn btn-outline-primary btn-sm myBtn">YES</button>
         <button type="button" id="deleteConfirmNoBtn" class="btn btn-outline-primary btn-sm myBtn" data-bs-dismiss="modal">CANCEL</button>
       </div>
 

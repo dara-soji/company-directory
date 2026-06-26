@@ -644,15 +644,24 @@ function prepareFilterModal() {
 
     fetchDepartments(function (departments) {
         fillDepartmentSelect($("#filterDepartment"), departments, true, personnelFilters.departmentID);
+        $("#filterDepartment").val(personnelFilters.departmentID);
     }, function () {
         setFieldError("#filterDepartment", "Error retrieving departments");
     });
 
     fetchLocations(function (locations) {
         fillLocationSelect($("#filterLocation"), locations, true, personnelFilters.locationID);
+        $("#filterLocation").val(personnelFilters.locationID);
     }, function () {
         setFieldError("#filterLocation", "Error retrieving locations");
     });
+}
+
+function showDuplicateRecordModal(sourceModalId, message) {
+    hideModal(sourceModalId);
+    $("#duplicateRecordTitle").text("Duplicate record");
+    $("#duplicateRecordText").text(message);
+    showModal("duplicateRecordModal");
 }
 
 function openDeleteModal(type, id, name) {
@@ -664,6 +673,7 @@ function openDeleteModal(type, id, name) {
     $("#deleteConfirmTitle").text("Delete");
     $("#deleteConfirmText").text("Delete " + name + "?");
     $("#deleteConfirmYesBtn").removeClass("d-none");
+    $("#deleteConfirmYesBtn").text("YES");
     $("#deleteConfirmNoBtn").text("NO");
     showModal("deleteConfirmModal");
 }
@@ -827,6 +837,11 @@ function saveDepartment() {
         data: payload,
         success: function (result) {
             if (result.status.code != 200) {
+                if (result.status.code == 409) {
+                    showDuplicateRecordModal("departmentModal", getStatusDescription(result, "A department with that name already exists."));
+                    return;
+                }
+
                 setFieldError("#departmentName", getStatusDescription(result, "Save failed"));
                 return;
             }
@@ -858,6 +873,11 @@ function saveLocation() {
         data: payload,
         success: function (result) {
             if (result.status.code != 200) {
+                if (result.status.code == 409) {
+                    showDuplicateRecordModal("locationModal", getStatusDescription(result, "A location with that name already exists."));
+                    return;
+                }
+
                 setFieldError("#locationName", getStatusDescription(result, "Save failed"));
                 return;
             }
